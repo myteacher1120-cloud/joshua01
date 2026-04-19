@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML 排版調整工具｜A4 PDF 預覽與輸出</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --line: #d9e2f0;
+      --text: #1b2430;
+      --muted: #667085;
+      --primary: #2563eb;
+      --primary-2: #1d4ed8;
+      --danger: #dc2626;
+      --shadow: 0 12px 30px rgba(37, 99, 235, 0.10);
+      --radius: 18px;
+      --a4-width: 210mm;
+      --a4-height: 297mm;
+      --page-padding-top: 12mm;
+      --page-padding-right: 12mm;
+      --page-padding-bottom: 12mm;
+      --page-padding-left: 12mm;
+      --preview-scale: 0.72;
+      --content-font-size: 14px;
+      --content-line-height: 1.7;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #eef4ff 0%, var(--bg) 100%);
+      color: var(--text);
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      min-height: 100vh;
+      gap: 20px;
+      padding: 20px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar {
+      padding: 18px;
+      position: sticky;
+      top: 20px;
+      height: calc(100vh - 40px);
+      overflow: auto;
+    }
+
+    .brand {
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #e8edf5;
+    }
+
+    .brand h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      line-height: 1.2;
+    }
+
+    .brand p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .section {
+      margin-top: 18px;
+      padding-top: 18px;
+      border-top: 1px solid #edf2f7;
+    }
+
+    .section:first-of-type {
+      border-top: none;
+      margin-top: 0;
+      padding-top: 0;
+    }
+
+    .section h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    input[type="file"],
+    textarea,
+    select,
+    input[type="number"],
+    input[type="text"] {
+      width: 100%;
+      border: 1px solid #cfd8e3;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    textarea {
+      min-height: 180px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      line-height: 1.5;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+      transition: transform .16s ease, opacity .16s ease, background .16s ease;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .btn-primary:hover { background: var(--primary-2); }
+
+    .btn-secondary {
+      background: #e9f0ff;
+      color: #1849a9;
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: var(--danger);
+    }
+
+    .hint, .status, .small {
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    .status {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #f8fbff;
+      border: 1px solid #dbe7ff;
+      color: #23436a;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .topbar {
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .topbar .title {
+      min-width: 0;
+    }
+
+    .topbar h2 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .topbar p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .preview-shell {
+      padding: 18px;
+      overflow: auto;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      background:
+        linear-gradient(90deg, rgba(37,99,235,0.03) 0, rgba(37,99,235,0.03) 1px, transparent 1px, transparent 20px),
+        linear-gradient(rgba(37,99,235,0.03) 0, rgba(37,99,235,0.03) 1px, transparent 1px, transparent 20px),
+        #eef3fa;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+    }
+
+    .preview-zoom-wrap {
+      transform: scale(var(--preview-scale));
+      transform-origin: top center;
+      margin-bottom: calc((1 - var(--preview-scale)) * -297mm);
+    }
+
+    .page {
+      width: var(--a4-width);
+      min-height: var(--a4-height);
+      background: #fff;
+      box-shadow: 0 18px 50px rgba(15, 23, 42, 0.15);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .page::before {
+      content: "A4 預覽";
+      position: absolute;
+      top: 8mm;
+      right: 8mm;
+      font-size: 10px;
+      color: #94a3b8;
+      letter-spacing: 1px;
+      z-index: 2;
+    }
+
+    .page-inner {
+      padding: var(--page-padding-top) var(--page-padding-right) var(--page-padding-bottom) var(--page-padding-left);
+      min-height: var(--a4-height);
+      font-size: var(--content-font-size);
+      line-height: var(--content-line-height);
+      color: #111827;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .page-inner * {
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
+    .page-inner img,
+    .page-inner table,
+    .page-inner figure,
+    .page-inner pre,
+    .page-inner blockquote,
+    .page-inner section,
+    .page-inner article,
+    .page-inner .avoid-break {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .page-inner table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .page-inner td,
+    .page-inner th {
+      border: 1px solid #d1d5db;
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+
+    .page-inner pre {
+      white-space: pre-wrap;
+      background: #f8fafc;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #e5e7eb;
+    }
+
+    .page-inner .page-break {
+      break-before: page;
+      page-break-before: always;
+      height: 0;
+    }
+
+    .page-inner h1,
+    .page-inner h2,
+    .page-inner h3,
+    .page-inner h4,
+    .page-inner h5,
+    .page-inner h6 {
+      break-after: avoid;
+      page-break-after: avoid;
+      margin-top: 0.4em;
+    }
+
+    .page-inner p,
+    .page-inner li {
+      orphans: 3;
+      widows: 3;
+    }
+
+    .dropzone {
+      border: 1.5px dashed #9db7f5;
+      border-radius: 14px;
+      padding: 14px;
+      background: #f8fbff;
+      text-align: center;
+    }
+
+    .dropzone.dragover {
+      background: #eaf2ff;
+      border-color: var(--primary);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      border: 1px solid #d6e2ff;
+      background: #f3f7ff;
+      color: #2952a3;
+      border-radius: 999px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .footer-note {
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .hidden-render {
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 210mm;
+      background: white;
+      z-index: -1;
+    }
+
+    @media (max-width: 1080px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        position: static;
+        height: auto;
+      }
+
+      .preview-zoom-wrap {
+        transform: scale(0.48);
+        margin-bottom: calc((1 - 0.48) * -297mm);
+      }
+    }
+
+    @media print {
+      body {
+        background: white;
+      }
+
+      .app, .sidebar, .topbar {
+        display: none !important;
+      }
+
+      #printArea {
+        display: block !important;
+      }
+
+      @page {
+        size: A4 portrait;
+        margin: 12mm 12mm 12mm 12mm;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="panel sidebar">
+      <div class="brand">
+        <h1>HTML 排版調整工具</h1>
+        <p>上傳或貼上 HTML，套用 A4 列印規格與避免跨頁斷裂樣式，即時預覽 PDF 轉換效果並輸出可分享文件。</p>
+      </div>
+
+      <div class="section">
+        <h2>內容來源</h2>
+        <div class="field">
+          <label for="htmlFile">上傳 HTML 檔案</label>
+          <input id="htmlFile" type="file" accept=".html,.htm,text/html" />
+        </div>
+        <div id="dropzone" class="dropzone hint">
+          也可以直接把 HTML 檔拖進來<br />
+          <span class="small">支援 .html / .htm</span>
+        </div>
+        <div class="field" style="margin-top: 14px;">
+          <label for="htmlInput">或直接貼上 HTML 原始碼</label>
+          <textarea id="htmlInput" placeholder="請貼上完整 HTML 片段或 body 內容…"></textarea>
+        </div>
+        <div class="btn-row">
+          <button id="applyBtn" class="btn-primary">套用預覽</button>
+          <button id="loadSampleBtn" class="btn-secondary">載入範例</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>版面設定</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="orientation">方向</label>
+            <select id="orientation">
+              <option value="portrait">直式 A4</option>
+              <option value="landscape">橫式 A4</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="previewScale">預覽縮放</label>
+            <input id="previewScale" type="number" min="0.3" max="1" step="0.05" value="0.72" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>頁邊距（mm）</label>
+          <div class="grid-4">
+            <input id="marginTop" type="number" min="0" max="40" value="12" placeholder="上" />
+            <input id="marginRight" type="number" min="0" max="40" value="12" placeholder="右" />
+            <input id="marginBottom" type="number" min="0" max="40" value="12" placeholder="下" />
+            <input id="marginLeft" type="number" min="0" max="40" value="12" placeholder="左" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="fontSize">字級（px）</label>
+            <input id="fontSize" type="number" min="10" max="24" value="14" />
+          </div>
+          <div class="field">
+            <label for="lineHeight">行高</label>
+            <input id="lineHeight" type="number" min="1.2" max="2.4" step="0.1" value="1.7" />
+          </div>
+        </div>
+
+        <div class="hint">已預設整合 <code>page-break-inside: avoid</code>、<code>break-inside: avoid</code>、<code>@page A4</code>，並對表格、圖片、區塊元素做分頁保護。</div>
+      </div>
+
+      <div class="section">
+        <h2>快速插入</h2>
+        <div class="chip-row">
+          <button class="chip" data-snippet="avoid">加入 avoid-break 區塊</button>
+          <button class="chip" data-snippet="pagebreak">加入強制分頁</button>
+          <button class="chip" data-snippet="table">加入表格範例</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>輸出</h2>
+        <div class="btn-row">
+          <button id="downloadPdfBtn" class="btn-primary">下載 PDF</button>
+          <button id="downloadHtmlBtn" class="btn-secondary">下載處理後 HTML</button>
+        </div>
+        <div class="btn-row">
+          <button id="openPrintBtn" class="btn-secondary">瀏覽器列印預覽</button>
+          <button id="resetBtn" class="btn-danger">重設內容</button>
+        </div>
+        <div id="status" class="status">尚未載入內容，先貼上 HTML 或載入範例開始。</div>
+        <div class="footer-note">
+          部署方式：把本檔案命名為 <strong>index.html</strong>，即可上傳到 GitHub Pages、Netlify、Vercel 靜態站點或任何 HTTP 主機分享使用。
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <section class="panel topbar">
+        <div class="title">
+          <h2>PDF 轉換即時預覽</h2>
+          <p>左側調整設定後，右側會即時模擬 A4 頁面內容。需要硬切頁時，可插入 <code>&lt;div class="page-break"&gt;&lt;/div&gt;</code>。</p>
+        </div>
+      </section>
+
+      <section class="preview-shell">
+        <div class="preview-zoom-wrap" id="previewZoomWrap">
+          <div id="pagePreview" class="page">
+            <div id="pageInner" class="page-inner">
+              <div class="hint">預覽區會顯示你處理後的 HTML 內容。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="printArea" class="hidden-render"></div>
+
+  <script>
+    const els = {
+      htmlFile: document.getElementById('htmlFile'),
+      htmlInput: document.getElementById('htmlInput'),
+      applyBtn: document.getElementById('applyBtn'),
+      loadSampleBtn: document.getElementById('loadSampleBtn'),
+      orientation: document.getElementById('orientation'),
+      previewScale: document.getElementById('previewScale'),
+      marginTop: document.getElementById('marginTop'),
+      marginRight: document.getElementById('marginRight'),
+      marginBottom: document.getElementById('marginBottom'),
+      marginLeft: document.getElementById('marginLeft'),
+      fontSize: document.getElementById('fontSize'),
+      lineHeight: document.getElementById('lineHeight'),
+      pagePreview: document.getElementById('pagePreview'),
+      pageInner: document.getElementById('pageInner'),
+      previewZoomWrap: document.getElementById('previewZoomWrap'),
+      status: document.getElementById('status'),
+      dropzone: document.getElementById('dropzone'),
+      downloadPdfBtn: document.getElementById('downloadPdfBtn'),
+      downloadHtmlBtn: document.getElementById('downloadHtmlBtn'),
+      openPrintBtn: document.getElementById('openPrintBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      printArea: document.getElementById('printArea')
+    };
+
+    const sampleHTML = `
+      <article>
+        <h1>HTML 轉 PDF 排版測試文件</h1>
+        <p>這是一份示範內容，用來檢查 A4 版面、跨頁保護與 html2pdf.js 輸出效果。下面的區塊都已自動套用 <strong>page-break-inside: avoid</strong> 與 <strong>break-inside: avoid</strong>，避免圖片、表格與段落被斷成兩半。</p>
+
+        <section class="avoid-break" style="border:1px solid #dbe3f2;padding:16px;border-radius:12px;margin:16px 0;">
+          <h2>避免跨頁區塊</h2>
+          <p>這個區塊加上了 <code>avoid-break</code> 類別，因此在 PDF 輸出時會盡量保持完整，不被切開。很像把段落送進 VIP 通道，門口保全說：不好意思，您不能被拆散。</p>
+        </section>
+
+        <h2>表格測試</h2>
+        <table>
+          <thead>
+            <tr><th>項目</th><th>說明</th><th>狀態</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>page-break-inside</td><td>避免表格或區塊內容被切頁</td><td>已啟用</td></tr>
+            <tr><td>break-inside</td><td>支援新版 CSS 分頁控制</td><td>已啟用</td></tr>
+            <tr><td>@page A4</td><td>強制以 A4 尺寸輸出</td><td>已啟用</td></tr>
+          </tbody>
+        </table>
+
+        <div class="page-break"></div>
+
+        <h2>第二頁內容</h2>
+        <p>這裡使用了強制分頁，方便你測試多頁 PDF 的實際輸出結果。</p>
+        <blockquote style="border-left:4px solid #60a5fa;padding:10px 14px;background:#f8fbff;margin:16px 0;">
+          工具用途：上傳 HTML → 套用列印樣式 → 預覽 A4 → 匯出 PDF。
+        </blockquote>
+      </article>
+    `;
+
+    function escapeHtml(text) {
+      return text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    }
+
+    function setStatus(message) {
+      els.status.innerHTML = message;
+    }
+
+    function getSettings() {
+      return {
+        orientation: els.orientation.value,
+        scale: Number(els.previewScale.value) || 0.72,
+        marginTop: Number(els.marginTop.value) || 12,
+        marginRight: Number(els.marginRight.value) || 12,
+        marginBottom: Number(els.marginBottom.value) || 12,
+        marginLeft: Number(els.marginLeft.value) || 12,
+        fontSize: Number(els.fontSize.value) || 14,
+        lineHeight: Number(els.lineHeight.value) || 1.7,
+      };
+    }
+
+    function updateCssVars() {
+      const s = getSettings();
+      const root = document.documentElement;
+      root.style.setProperty('--preview-scale', String(s.scale));
+      root.style.setProperty('--page-padding-top', `${s.marginTop}mm`);
+      root.style.setProperty('--page-padding-right', `${s.marginRight}mm`);
+      root.style.setProperty('--page-padding-bottom', `${s.marginBottom}mm`);
+      root.style.setProperty('--page-padding-left', `${s.marginLeft}mm`);
+      root.style.setProperty('--content-font-size', `${s.fontSize}px`);
+      root.style.setProperty('--content-line-height', String(s.lineHeight));
+
+      if (s.orientation === 'landscape') {
+        root.style.setProperty('--a4-width', '297mm');
+        root.style.setProperty('--a4-height', '210mm');
+      } else {
+        root.style.setProperty('--a4-width', '210mm');
+        root.style.setProperty('--a4-height', '297mm');
+      }
+    }
+
+    function buildPrintWrappedHtml(rawHtml) {
+      const s = getSettings();
+      return `
+        <style>
+          @page {
+            size: A4 ${s.orientation};
+            margin: ${s.marginTop}mm ${s.marginRight}mm ${s.marginBottom}mm ${s.marginLeft}mm;
+          }
+          * { box-sizing: border-box; }
+          html, body {
+            margin: 0;
+            padding: 0;
+            background: #fff;
+            color: #111827;
+            font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+            font-size: ${s.fontSize}px;
+            line-height: ${s.lineHeight};
+            word-break: break-word;
+            overflow-wrap: anywhere;
+          }
+          .pdf-root {
+            width: 100%;
+            padding: ${s.marginTop}mm ${s.marginRight}mm ${s.marginBottom}mm ${s.marginLeft}mm;
+          }
+          .pdf-root *,
+          .pdf-root img,
+          .pdf-root table,
+          .pdf-root figure,
+          .pdf-root pre,
+          .pdf-root blockquote,
+          .pdf-root section,
+          .pdf-root article,
+          .pdf-root .avoid-break {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .pdf-root table {
+            width: 100%;
+            border-collapse: collapse;
+          }
+          .pdf-root th,
+          .pdf-root td {
+            border: 1px solid #d1d5db;
+            padding: 6px 8px;
+            vertical-align: top;
+          }
+          .pdf-root pre {
+            white-space: pre-wrap;
+          }
+          .pdf-root .page-break {
+            break-before: page;
+            page-break-before: always;
+            height: 0;
+          }
+          .pdf-root h1, .pdf-root h2, .pdf-root h3, .pdf-root h4, .pdf-root h5, .pdf-root h6 {
+            break-after: avoid;
+            page-break-after: avoid;
+          }
+          .pdf-root p, .pdf-root li {
+            orphans: 3;
+            widows: 3;
+          }
+          .pdf-root img, .pdf-root svg, .pdf-root canvas, .pdf-root iframe {
+            max-width: 100%;
+            height: auto;
+          }
+        </style>
+        <div class="pdf-root">${rawHtml}</div>
+      `;
+    }
+
+    function extractUsefulHtml(input) {
+      const trimmed = input.trim();
+      if (!trimmed) return '';
+      const bodyMatch = trimmed.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+      if (bodyMatch) return bodyMatch[1];
+      return trimmed;
+    }
+
+    function applyPreview() {
+      const raw = extractUsefulHtml(els.htmlInput.value);
+      updateCssVars();
+
+      if (!raw) {
+        els.pageInner.innerHTML = '<div class="hint">請先貼上 HTML 內容、上傳檔案，或載入範例。</div>';
+        els.printArea.innerHTML = '';
+        setStatus('目前沒有可預覽的 HTML 內容。');
+        return;
+      }
+
+      els.pageInner.innerHTML = raw;
+      els.printArea.innerHTML = buildPrintWrappedHtml(raw);
+      setStatus('預覽已更新，A4 設定與避免跨頁斷裂樣式已套用。');
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      const text = await file.text();
+      els.htmlInput.value = text;
+      applyPreview();
+      setStatus(`已載入檔案：<strong>${escapeHtml(file.name)}</strong>`);
+    }
+
+    function downloadFile(filename, content, type = 'text/plain;charset=utf-8') {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 800);
+    }
+
+    async function downloadPdf() {
+      const raw = extractUsefulHtml(els.htmlInput.value);
+      if (!raw) {
+        setStatus('請先提供 HTML 內容，才能輸出 PDF。');
+        return;
+      }
+
+      applyPreview();
+      const s = getSettings();
+      const element = els.printArea;
+      const opt = {
+        margin: 0,
+        filename: `html-layout-preview-${Date.now()}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff'
+        },
+        jsPDF: {
+          unit: 'mm',
+          format: 'a4',
+          orientation: s.orientation
+        },
+        pagebreak: {
+          mode: ['css', 'legacy']
+        }
+      };
+
+      setStatus('正在產生 PDF… 若內容較多，請稍候。');
+      try {
+        await html2pdf().set(opt).from(element).save();
+        setStatus('PDF 已完成下載。');
+      } catch (err) {
+        console.error(err);
+        setStatus('PDF 下載失敗，請檢查 HTML 結構是否完整，或改用瀏覽器列印預覽。');
+      }
+    }
+
+    function downloadProcessedHtml() {
+      const raw = extractUsefulHtml(els.htmlInput.value);
+      if (!raw) {
+        setStatus('沒有內容可以下載。');
+        return;
+      }
+      const finalHtml = `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Processed PDF HTML</title>
+</head>
+<body>
+${buildPrintWrappedHtml(raw)}
+</body>
+</html>`;
+      downloadFile('processed-print-ready.html', finalHtml, 'text/html;charset=utf-8');
+      setStatus('已下載處理後 HTML。');
+    }
+
+    function openPrintPreview() {
+      const raw = extractUsefulHtml(els.htmlInput.value);
+      if (!raw) {
+        setStatus('請先提供 HTML 內容。');
+        return;
+      }
+      const win = window.open('', '_blank');
+      if (!win) {
+        setStatus('無法開啟新視窗，請確認瀏覽器未封鎖彈出視窗。');
+        return;
+      }
+      win.document.open();
+      win.document.write(`<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Print Preview</title>
+</head>
+<body>
+${buildPrintWrappedHtml(raw)}
+<script>window.onload = () => window.print();<\/script>
+</body>
+</html>`);
+      win.document.close();
+      setStatus('已開啟瀏覽器列印預覽。');
+    }
+
+    function insertSnippet(type) {
+      const snippets = {
+        avoid: `\n<section class="avoid-break" style="border:1px solid #d1d5db;padding:16px;border-radius:12px;">\n  <h2>完整保留區塊</h2>\n  <p>這個區塊會盡量避免跨頁斷裂。</p>\n</section>\n`,
+        pagebreak: `\n<div class="page-break"></div>\n`,
+        table: `\n<table>\n  <thead><tr><th>欄位</th><th>說明</th></tr></thead>\n  <tbody>\n    <tr><td>項目 A</td><td>測試內容</td></tr>\n    <tr><td>項目 B</td><td>測試內容</td></tr>\n  </tbody>\n</table>\n`
+      };
+      els.htmlInput.value += snippets[type] || '';
+      applyPreview();
+    }
+
+    function resetAll() {
+      els.htmlFile.value = '';
+      els.htmlInput.value = '';
+      els.orientation.value = 'portrait';
+      els.previewScale.value = '0.72';
+      els.marginTop.value = '12';
+      els.marginRight.value = '12';
+      els.marginBottom.value = '12';
+      els.marginLeft.value = '12';
+      els.fontSize.value = '14';
+      els.lineHeight.value = '1.7';
+      applyPreview();
+      setStatus('已重設為初始狀態。');
+    }
+
+    els.applyBtn.addEventListener('click', applyPreview);
+    els.loadSampleBtn.addEventListener('click', () => {
+      els.htmlInput.value = sampleHTML.trim();
+      applyPreview();
+      setStatus('已載入範例內容。');
+    });
+    els.htmlFile.addEventListener('change', (e) => handleFile(e.target.files?.[0]));
+    els.downloadPdfBtn.addEventListener('click', downloadPdf);
+    els.downloadHtmlBtn.addEventListener('click', downloadProcessedHtml);
+    els.openPrintBtn.addEventListener('click', openPrintPreview);
+    els.resetBtn.addEventListener('click', resetAll);
+
+    [els.orientation, els.previewScale, els.marginTop, els.marginRight, els.marginBottom, els.marginLeft, els.fontSize, els.lineHeight]
+      .forEach(el => el.addEventListener('input', applyPreview));
+
+    document.querySelectorAll('.chip').forEach(btn => {
+      btn.addEventListener('click', () => insertSnippet(btn.dataset.snippet));
+    });
+
+    ['dragenter', 'dragover'].forEach(evt => {
+      els.dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        els.dropzone.classList.add('dragover');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(evt => {
+      els.dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        els.dropzone.classList.remove('dragover');
+      });
+    });
+
+    els.dropzone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleFile(file);
+    });
+
+    els.htmlInput.value = sampleHTML.trim();
+    applyPreview();
+  </script>
+</body>
+</html>
